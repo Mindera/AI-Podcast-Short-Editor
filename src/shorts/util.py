@@ -40,6 +40,18 @@ def slugify(text: str, max_len: int = 50) -> str:
     return slug[:max_len].rstrip("-") or "clip"
 
 
+# clips.json is hand-editable and its slugs become file names: they must not be able to point outside the folder
+_SAFE_SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,80}")
+
+
+def check_slug(clip: dict) -> str:
+    slug = clip.get("slug")
+    if not isinstance(slug, str) or not _SAFE_SLUG.fullmatch(slug):
+        raise ValueError(f"clip {clip.get('rank')}: slug {slug!r} must be letters, digits, '_' or '-' "
+                         "(it names the output files inside the episode folder)")
+    return slug
+
+
 def fmt_ts(t: float) -> str:
     t = max(0, int(t))
     h, rem = divmod(t, 3600)

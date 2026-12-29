@@ -17,7 +17,7 @@ terms = ["Mindera", "Minders", "Mindera Yellow Box", "Jira", "MAUI", "Kotlin Mul
 
 # Picking — which coding-agent CLI reads the transcript and picks the clips.
 # picker = "claude"        # claude (default) | codex | copilot | gemini | stub (no LLM, for smoke tests)
-# picker_bin = "claude"    # override the executable, e.g. a full path
+# picker_bin = "claude"    # override the executable, e.g. a full path (never saved into an episode folder)
 # agent_model = "opus"     # model for that agent, e.g. "opus", "gpt-5-codex", "gemini-2.5-pro"
 min_clip_s = 20
 ideal_max_s = 60

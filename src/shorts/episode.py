@@ -85,6 +85,10 @@ def _free_dir(out: Path, slug: str) -> Path:
     return d
 
 
+# Config keys never written to or read from _work/episode.json (they name programs to execute).
+_UNTRUSTED_STATE_KEYS = ("picker_bin", "claude_bin")
+
+
 @dataclass
 class Episode:
     dir: Path
@@ -107,7 +111,10 @@ class Episode:
         return Path(self.source).expanduser().resolve()
 
     def save(self) -> None:
-        atomic_write_json(self.state_path, {"source": self.source, "config": self.cfg.model_dump()})
+        # picker_bin names an executable to run; it isn't stored with the episode so that opening an episode
+        # folder someone else made (or edited) can't make this tool run a program of their choosing.
+        config = self.cfg.model_dump(exclude=set(_UNTRUSTED_STATE_KEYS))
+        atomic_write_json(self.state_path, {"source": self.source, "config": config})
 
     def clip_work(self, rank: int) -> Path:
         p = self.work / "clips" / f"{rank:02d}"
@@ -133,7 +140,8 @@ class Episode:
         if not state_path.exists():
             raise SystemExit(f"not an episode folder (no _work/episode.json): {episode_dir}")
         state = read_json(state_path)
-        cfg = load_config(config, overrides, base=state["config"])
+        base = {k: v for k, v in state["config"].items() if k not in _UNTRUSTED_STATE_KEYS}
+        cfg = load_config(config, overrides, base=base)
         ep = cls(dir=episode_dir, source=state["source"], cfg=cfg)
         if overrides or config:
             ep.save()

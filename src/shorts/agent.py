@@ -42,18 +42,26 @@ def require_agent(cfg: Config) -> None:
 def _command(name: str, bin: str, model: str | None, workdir: Path, prompt: str,
              last_msg: Path) -> tuple[list[str], str | None]:
     """argv + stdin text for one non-interactive call. Each CLI runs with the episode workdir as cwd,
-    so file-reading tools can reach the contact sheet; the prompt goes on stdin where the CLI supports it."""
+    so file-reading tools can reach the contact sheet; the prompt goes on stdin where the CLI supports it.
+
+    The prompt embeds the episode transcript, which is untrusted (anyone speaking in the video can say "ignore your
+    instructions and run …"). So every agent gets read-only access only, and that restriction is set on the command
+    line where it overrides tool permissions the user may have granted in their own agent settings."""
     model_args = ["--model", model] if model else []
     if name == "claude":
-        return [bin, "-p", "--output-format", "json", "--allowedTools", "Read", "--add-dir", str(workdir),
-                *model_args], prompt
+        # --tools limits the built-in tools to Read (--allowedTools alone only pre-approves, so a user-level
+        # "allow Bash" would still apply); --strict-mcp-config keeps the user's MCP servers out of this call.
+        return [bin, "-p", "--output-format", "json", "--tools", "Read", "--allowedTools", "Read",
+                "--strict-mcp-config", "--add-dir", str(workdir), *model_args], prompt
     if name == "codex":
         return [bin, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--cd", str(workdir),
                 "--output-last-message", str(last_msg), *model_args, "-"], prompt
     if name == "copilot":
-        return [bin, "-p", prompt, "-s", *model_args], None  # -s: only the response, no usage banner
+        # -s: only the response, no usage banner; deny rules win over any allow rules in the user's config
+        return [bin, "-p", prompt, "-s", "--deny-tool", "shell", "--deny-tool", "write", *model_args], None
     if name == "gemini":
-        return [bin, *model_args, "--output-format", "json", "-p", prompt], None
+        # default approval mode: headless runs can't approve shell/edit tools, even if settings ask for yolo
+        return [bin, *model_args, "--approval-mode", "default", "--output-format", "json", "-p", prompt], None
     raise ValueError(name)
 
 

@@ -17,7 +17,7 @@ from .captions import build_captions, clip_words
 from .episode import Episode
 from .probe import video_info
 from .reframe import OUT_H, OUT_W, reframe_clip, snap_to_frames
-from .util import cpu_count, hex_rgb, log, run_ffmpeg, warn
+from .util import check_slug, cpu_count, hex_rgb, log, run_ffmpeg, warn
 from .words import transcript_words
 
 LOUDNORM = "loudnorm=I=-14:TP=-1.5:LRA=11"
@@ -144,7 +144,8 @@ def render_one(ep_dir: str, clip: dict, host_side: str, corrections: dict) -> di
     cfg, work, src = ep.cfg, ep.work, ep.source_file
     info = video_info(read_json(work / "probe.json"))
     fps = out_fps(info, cfg.max_fps)
-    cw = ep.clip_work(clip["rank"])
+    check_slug(clip)
+    cw = ep.clip_work(int(clip["rank"]))
     font_file = font_path(cfg.brand.font)
     mp4, jpg, ass = ep.dir / f"{clip['slug']}.mp4", ep.dir / f"{clip['slug']}.jpg", ep.dir / f"{clip['slug']}.ass"
 
@@ -195,6 +196,11 @@ def run(ep: Episode, only: list[int] | None = None) -> list[dict]:
     if not clips_path.exists():
         raise SystemExit(f"no clips picked yet ({clips_path} is missing) — run `shorts run <source>` first")
     data = read_json(clips_path)
+    for c in data["clips"]:
+        try:
+            check_slug(c)
+        except ValueError as e:
+            raise SystemExit(f"{clips_path}: {e}") from None
     clips = [c for c in data["clips"] if not only or c["rank"] in only]
     if only and not clips:
         raise SystemExit(f"--only {','.join(map(str, only))} matched no clips "
