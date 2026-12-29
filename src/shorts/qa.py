@@ -13,7 +13,7 @@ from .agent import run_agent
 from .cache import atomic_write_text, read_json
 from .episode import Episode
 from .reframe import OUT_H, OUT_W
-from .util import console, ffprobe_json, fmt_ts, log, warn
+from .util import check_slug, console, ffprobe_json, fmt_ts, log, warn
 
 TILE_W, TILE_H = 270, 480
 
@@ -145,6 +145,7 @@ def run(ep: Episode, ai: bool = False) -> bool:
     rows = []
     all_ok = True
     for c in data["clips"]:
+        check_slug(c)
         mp4 = ep.dir / f"{c['slug']}.mp4"
         cw = ep.work / "clips" / f"{c['rank']:02d}"
         if not mp4.exists():

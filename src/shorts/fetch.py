@@ -70,7 +70,7 @@ def fetch(ep: Episode) -> Path:
             return dest
         _stale_download(dest, done, ep)
         warn("non-Drive URL: downloading with yt-dlp. Re-encoded uploads (e.g. YouTube) lose quality when cropped to 9:16.")
-        cmd = ["uvx", "yt-dlp", "-f", "bv*+ba/b", "--merge-output-format", "mp4", "-o", str(dest), ep.source]
+        cmd = ["uvx", "yt-dlp", "-f", "bv*+ba/b", "--merge-output-format", "mp4", "-o", str(dest), "--", ep.source]
         _watch(cmd, dest, ep.work / "logs" / "fetch.log", ep.cfg.stall_s)
     else:
         if not dest.exists():

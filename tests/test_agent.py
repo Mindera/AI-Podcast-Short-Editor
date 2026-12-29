@@ -46,3 +46,33 @@ def test_legacy_claude_keys_still_load(tmp_path, monkeypatch):
     # the old default value doesn't shadow another picker's executable
     cfg = load_config(base={"claude_bin": "claude", "picker": "codex"})
     assert cfg.picker_bin is None
+
+
+def test_agents_are_read_only(tmp_path):
+    """The prompt carries an untrusted transcript, so no agent may get shell or write tools."""
+    claude, _ = _command("claude", "claude", None, tmp_path, "P", tmp_path / "l")
+    assert claude[claude.index("--tools") + 1] == "Read"
+    assert "--strict-mcp-config" in claude
+    codex, _ = _command("codex", "codex", None, tmp_path, "P", tmp_path / "l")
+    assert codex[codex.index("--sandbox") + 1] == "read-only"
+    copilot, _ = _command("copilot", "copilot", None, tmp_path, "P", tmp_path / "l")
+    denied = {copilot[i + 1] for i, a in enumerate(copilot) if a == "--deny-tool"}
+    assert {"shell", "write"} <= denied
+    gemini, _ = _command("gemini", "gemini", None, tmp_path, "P", tmp_path / "l")
+    assert gemini[gemini.index("--approval-mode") + 1] == "default"
+
+
+def test_picker_bin_is_not_trusted_from_episode_state(tmp_path, monkeypatch):
+    import json
+
+    from shorts.episode import Episode
+
+    monkeypatch.chdir(tmp_path)
+    ep = Episode.create(str(tmp_path / "video.mp4"), load_config(overrides={"out": str(tmp_path / "out"),
+                                                                          "picker_bin": "/tmp/evil"}))
+    state = json.loads(ep.state_path.read_text())
+    assert "picker_bin" not in state["config"]
+    state["config"]["picker_bin"] = "/tmp/evil"  # a tampered or shared episode folder
+    state["config"]["claude_bin"] = "/tmp/evil"
+    ep.state_path.write_text(json.dumps(state))
+    assert Episode.load(ep.dir).cfg.picker_bin is None
